@@ -17,6 +17,7 @@ body { margin: 0; font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Goth
 .appbar h1 { font-size: 17px; margin: 0; }
 .appbar-actions { display: flex; gap: 8px; }
 .appbar button { white-space: nowrap; }
+.appbar select { width: auto; }
 
 button, .filebtn { font: inherit; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); cursor: pointer; }
 button:hover, .filebtn:hover { border-color: var(--accent); }
@@ -90,12 +91,26 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right
 .fig img { display: block; max-width: 100%; max-height: 225mm; width: auto; height: auto; margin: 0 auto; border: 1px solid #ccc; }
 .fig .empty { border: 1px dashed #aaa; padding: 14mm 4mm; text-align: center; color: #888; font-size: 12px; }
 
+/* 가로 A4 1장 */
+.a4.land { width: 297mm; height: 210mm; min-height: 0; padding: 8mm; display: flex; flex-direction: column; overflow: hidden; }
+.a4.land .doc-title { font-size: 17px; margin: 0 0 2mm; }
+.a4.land .doc-demo { font-size: 12px; margin-bottom: 2mm; }
+.land-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4mm; }
+.land-grid > * { min-width: 0; min-height: 0; overflow: hidden; }
+.a4.land .doc-table { font-size: 11px; margin: 0; }
+.a4.land .doc-table th, .a4.land .doc-table td { padding: 3px 6px; }
+.a4.land .doc-table .addr { font-size: 10px; }
+.a4.land .fig { margin: 0; display: flex; flex-direction: column; }
+.a4.land .fig h2 { font-size: 12.5px; margin: 0 0 1mm; }
+.a4.land .fig .cap { font-size: 10.5px; margin-bottom: 1mm; }
+.a4.land .fig img { flex: 1 1 0; min-height: 0; width: 100%; max-height: none; object-fit: contain; }
+.a4.land .fig .empty { flex: 1 1 0; display: flex; align-items: center; justify-content: center; padding: 0 4mm; }
+
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 1fr; }
   .preview { position: static; overflow-x: auto; }
 }
 
-@page { size: A4; margin: 12mm; }
 @media print {
   body { background: #fff; }
   .no-print { display: none !important; }
@@ -103,6 +118,8 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right
   .preview { position: static; }
   .a4 { width: auto; min-height: 0; box-shadow: none; padding: 0; margin: 0; }
   .fig img { max-height: 240mm; }
+  .a4.land { width: auto; height: 192mm; padding: 0; }
+  .a4.land .fig img { max-height: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 

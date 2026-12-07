@@ -5,9 +5,13 @@
   var CUSTOM = "__custom";
   var FUEL_NAME = { gasoline: "보통휘발유", diesel: "자동차용경유" };
   var MAP_NAME = { naver: "네이버지도", kakao: "카카오맵" };
-  var OPINET_URL = {
+  // 오피넷 평균판매가격 조회 (일간, 출발일 하루). 조회 화면의 POST 양식을 그대로 보낸다.
+  var OPINET = {
     national: "https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgSelect.do",
-    regional: "https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgAreaView.do"
+    regional: "https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgAreaSelect.do",
+    fuelCd: { gasoline: "B027", diesel: "D047" },
+    sidoCd: { "서울": "01", "부산": "10", "대구": "14", "인천": "15", "전남광주": "20", "대전": "17", "울산": "18", "경기": "02",
+      "강원": "03", "충북": "04", "충남": "05", "전북": "06", "경북": "08", "경남": "09", "제주": "11", "세종": "19", "광주": "16", "전남": "07" }
   };
   var IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
@@ -17,7 +21,7 @@
       officeId: "", office: { name: "", addr: "", lat: "", lng: "", geoAuto: false },
       destSido: "", destSigungu: "", destId: "", dest: { name: "", addr: "", lat: "", lng: "", geoAuto: false },
       fuel: "", scope: "national", region: "",
-      map: "kakao",
+      map: "kakao", layout: "land",
       distOut: "", distBack: "", price: "", pending: false,
       sig: { outImg: null, outDist: null, backImg: null, backDist: null, oilImg: null, oilPrice: null },
       demo: { distOut: false, distBack: false, price: false, out: false, back: false, oil: false }
@@ -217,6 +221,7 @@
     document.querySelectorAll("input[name=map]").forEach(function (r) { r.checked = r.value === S.map; });
     $("distOut").value = S.distOut; $("distBack").value = S.distBack;
     $("price").value = S.price; $("pending").checked = S.pending;
+    $("layout").value = S.layout || "land";
     buildOfficeSelect(); buildDestSelects(); buildRegionSelect();
   }
 
@@ -265,7 +270,7 @@
 
     $("opinetCond").textContent = opinetCond();
     $("opinetDate").textContent = S.date || "출장 출발일";
-    $("opinetTab").textContent = S.scope === "regional" ? "(‘지역별’ 탭에서 조회 지역을 선택)" : "(‘제품별’ 탭)";
+    $("opinetTab").textContent = S.scope === "regional" ? "지역별 평균판매가격 (" + (S.region || "지역 미선택") + ")" : "제품별 평균판매가격 (전국)";
     var hint = "";
     if (S.date && S.date >= todayStr()) hint = "출발일이 오늘 이후입니다. 출발일의 일간 유가가 아직 없을 수 있습니다. 없으면 ‘확인 대기’를 선택하고, 공개 후 같은 날짜로 다시 조회해 첨부하세요.";
     $("pendingHint").textContent = hint;
@@ -350,6 +355,7 @@
       ["평균판매가격", priceCell]
     ];
 
+    var land = S.layout !== "port";
     var on = (o && o.name) || "출발지", dn = (d && d.name) || "목적지";
     function fig(no, title, cap, slot, emptyText) {
       var body = imgs[slot]
@@ -360,15 +366,20 @@
     }
     var oilEmpty = S.pending ? "출발일 유가 확인 대기: 오피넷 공개 후 " + (S.date || "출발일") + " 결과를 첨부" : "오피넷 캡처 미첨부";
 
-    $("doc").innerHTML =
-      '<h1 class="doc-title">근무지 외 출장 실비정산 근거자료</h1>' +
-      (anyDemo() ? '<div class="doc-demo">시연용 예시 문서입니다. 거리·가격·캡처는 실제 조회값이 아닙니다.</div>' : "") +
-      '<table class="doc-table"><tbody>' +
+    var table = '<table class="doc-table"><tbody>' +
       rows.map(function (r) { return "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>"; }).join("") +
-      "</tbody></table>" +
+      "</tbody></table>";
+    var figs =
       fig("①", "가는 편 경로", on + " → " + dn + (S.map ? " · " + MAP_NAME[S.map] : ""), "out", "가는 편 경로 캡처 미첨부") +
       fig("②", "오는 편 경로", dn + " → " + on + (S.map ? " · " + MAP_NAME[S.map] : ""), "back", "오는 편 경로 캡처 미첨부") +
       fig("③", "오피넷 평균판매가격", "오피넷 · " + opinetCond(), "oil", oilEmpty);
+    var doc = $("doc");
+    doc.className = "a4" + (land ? " land" : "");
+    $("pageStyle").textContent = land ? "@page { size: A4 landscape; margin: 8mm; }" : "@page { size: A4; margin: 12mm; }";
+    doc.innerHTML =
+      '<h1 class="doc-title">근무지 외 출장 실비정산 근거자료</h1>' +
+      (anyDemo() ? '<div class="doc-demo">시연용 예시 문서입니다. 거리·가격·캡처는 실제 조회값이 아닙니다.</div>' : "") +
+      (land ? '<div class="land-grid"><div>' + table + "</div>" + figs + "</div>" : table + figs);
   }
 
   // ---------- 이미지 첨부 ----------
@@ -620,6 +631,7 @@
   bind("distOut", function (v) { S.distOut = v; S.demo.distOut = false; if (v) mark("outDist"); else S.sig.outDist = null; });
   bind("distBack", function (v) { S.distBack = v; S.demo.distBack = false; if (v) mark("backDist"); else S.sig.backDist = null; });
   bind("price", function (v) { S.price = v; S.demo.price = false; if (v) mark("oilPrice"); else S.sig.oilPrice = null; });
+  $("layout").addEventListener("change", function (e) { S.layout = e.target.value; render(); });
   $("pending").addEventListener("change", function (e) { S.pending = e.target.checked; render(); });
 
   document.addEventListener("click", function (e) {
@@ -653,9 +665,42 @@
     });
   });
 
-  $("btnOpinet").addEventListener("click", function () {
-    window.open(OPINET_URL[S.scope] || OPINET_URL.national, "_blank", "noopener");
-  });
+  function opinetFields() {
+    var p = S.date.split("-"), y = p[0], m = p[1], d = p[2], cd = OPINET.fuelCd[S.fuel];
+    var f = { TERM: "D", STA_Y: y, STA_M: m, STA_D: d, STA_Q: "1", STA_W: "1", END_Y: y, END_M: m, END_D: d, END_Q: "1", END_W: "1",
+      sta_dt: "", end_dt: "", INIF_FLAG: "N", all_chk_cnt: "5", equal: "Y", UU_TOKEN: "", SS_TOKEN: "" };
+    if (S.scope === "regional") {
+      var sc = OPINET.sidoCd[S.region];
+      f.chkgu = "N"; f.all_chk_area_cnt = "18"; f.viewType = "PROD"; f.chk_cnt = "4"; f.chk_area_cnt = "1"; f.SIGUN_CHK = "N";
+      f.PROD_CHK = ""; f.serch_sido_cd = ""; f.serch_sigun_cd = ""; f.sido_nm = S.region; f.sigun_nm = "";
+      f.searchType = "PROD"; f.OIL_CD_B034 = "Y"; f.OIL_CD_B027 = "Y"; f.OIL_CD_D047 = "Y"; f.OIL_CD_C004 = "Y";
+      f.sltProdCd = cd; f["AREA_CD_" + sc] = "Y"; f.sido_cd = sc; f.sigun_cd = "";
+    } else {
+      f.chk_cnt = "1"; f["OIL_CD_" + cd] = "Y";
+    }
+    return f;
+  }
+  function openOpinet() {
+    var miss = [];
+    if (!S.date) miss.push("출장 출발일");
+    if (!S.fuel) miss.push("유종");
+    if (S.scope === "regional" && !OPINET.sidoCd[S.region]) miss.push("조회 지역");
+    if (miss.length) {
+      if (!confirm(miss.join(", ") + "이(가) 없어 조건을 채울 수 없습니다. 오피넷 조회 화면만 열까요?")) return;
+      window.open(S.scope === "regional" ? "https://www.opinet.co.kr/user/dopospdrg/dopOsPdrgAreaView.do" : OPINET.national, "_blank", "noopener");
+      return;
+    }
+    var form = document.createElement("form"), f = opinetFields();
+    var win = "opinet_" + Date.now();
+    window.open("about:blank", win);
+    form.method = "POST"; form.target = win;
+    form.action = S.scope === "regional" ? OPINET.regional : OPINET.national;
+    Object.keys(f).forEach(function (k) {
+      var i = document.createElement("input"); i.type = "hidden"; i.name = k; i.value = f[k]; form.appendChild(i);
+    });
+    document.body.appendChild(form); form.submit(); document.body.removeChild(form);
+  }
+  $("btnOpinet").addEventListener("click", openOpinet);
   $("btnPrint").addEventListener("click", function () {
     if (missingCount() && !confirm("누락되었거나 확인이 필요한 항목이 있습니다. 그래도 인쇄 창을 열까요?")) return;
     window.print();
