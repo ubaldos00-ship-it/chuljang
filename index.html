@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>근무지 외 출장 근거자료 작성기</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="appbar no-print">
+  <h1>근무지 외 출장 근거자료 작성기</h1>
+  <div class="appbar-actions">
+    <button type="button" id="btnDemo" class="ghost">시연용 예시 채우기</button>
+    <button type="button" id="btnReset" class="ghost">모두 지우기</button>
+    <button type="button" id="btnPrint" class="primary">인쇄 / PDF 저장</button>
+  </div>
+</header>
+
+<main class="layout">
+<section class="form no-print" aria-label="입력">
+
+  <div class="notice">입력값과 캡처는 이 브라우저 안에서만 처리합니다. 단, ‘좌표 찾기’는 입력한 장소 이름·주소를 지도 검색 서비스(카카오 또는 OpenStreetMap)로 보냅니다. 캡처 이미지는 새로고침하면 지워집니다.</div>
+
+  <fieldset>
+    <legend>1. 출장 정보</legend>
+
+    <label class="field">출장 출발일 <small>(오피넷 유가 기준일)</small>
+      <input type="date" id="date">
+    </label>
+
+    <div class="field">
+      <span class="label">출발지 (사무실)</span>
+      <select id="officeSel"></select>
+      <div id="officeCustom" class="custom hidden">
+        <input type="text" id="officeName" placeholder="사무실 이름">
+        <input type="text" id="officeAddr" placeholder="사무실 주소 (도로명 주소)">
+        <div class="coords">
+          <input type="number" step="any" id="officeLat" placeholder="위도 (선택)">
+          <input type="number" step="any" id="officeLng" placeholder="경도 (선택)">
+        </div>
+        <div class="geo">
+          <button type="button" data-geo="office">좌표 찾기</button>
+          <span class="geo-status" id="officeGeoStatus">이름이나 주소를 입력하면 좌표를 자동으로 찾습니다.</span>
+        </div>
+        <div class="geo-list" id="officeGeoList"></div>
+      </div>
+      <div id="officeInfo" class="info"></div>
+    </div>
+
+    <div class="field">
+      <span class="label">목적지</span>
+      <div class="row">
+        <select id="destSido"></select>
+        <select id="destSigungu"></select>
+      </div>
+      <select id="destSel"></select>
+      <div id="destCustom" class="custom hidden">
+        <input type="text" id="destName" placeholder="방문 기관·행사장·리조트 이름">
+        <input type="text" id="destAddr" placeholder="실제 방문지 주소 (도로명 또는 지번)">
+        <div class="coords">
+          <input type="number" step="any" id="destLat" placeholder="위도 (선택)">
+          <input type="number" step="any" id="destLng" placeholder="경도 (선택)">
+        </div>
+        <div class="geo">
+          <button type="button" data-geo="dest">좌표 찾기</button>
+          <span class="geo-status" id="destGeoStatus">이름이나 주소를 입력하면 좌표를 자동으로 찾습니다.</span>
+        </div>
+        <div class="geo-list" id="destGeoList"></div>
+      </div>
+      <div id="destInfo" class="info"></div>
+    </div>
+
+    <div class="field">
+      <span class="label">유종</span>
+      <label class="inline"><input type="radio" name="fuel" value="gasoline"> 보통휘발유</label>
+      <label class="inline"><input type="radio" name="fuel" value="diesel"> 자동차용경유</label>
+    </div>
+
+    <div class="field">
+      <span class="label">유가 평균 범위 <small>(제출 기준에 맞춰 선택)</small></span>
+      <label class="inline"><input type="radio" name="scope" value="national"> 전국 평균</label>
+      <label class="inline"><input type="radio" name="scope" value="regional"> 지역 평균</label>
+      <div id="regionBox" class="row hidden">
+        <select id="regionSido"></select>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>2. 지도 조회 · 거리 · 경로 캡처</legend>
+    <div class="field">
+      <span class="label">지도 서비스</span>
+      <label class="inline"><input type="radio" name="map" value="naver"> 네이버지도</label>
+      <label class="inline"><input type="radio" name="map" value="kakao"> 카카오맵</label>
+    </div>
+
+    <div class="route" data-dir="out">
+      <h3>가는 편 <span class="sub" id="outLabel"></span></h3>
+      <div class="btns">
+        <button type="button" class="primary" data-open="out">가는 편 길찾기</button>
+        <button type="button" data-copy="out-from">출발지 복사</button>
+        <button type="button" data-copy="out-to">목적지 복사</button>
+      </div>
+      <div class="linknote" id="outNote"></div>
+      <label class="field">가는 편 거리 (km)
+        <input type="number" id="distOut" step="0.1" min="0" placeholder="예: 72.4">
+      </label>
+      <div class="drop" tabindex="0" data-slot="out">
+        <div class="drop-hint">가는 편 캡처: 이 칸을 누른 뒤 Ctrl+V (Mac은 ⌘+V), 또는 이미지를 끌어다 놓기</div>
+        <img alt="" class="hidden">
+      </div>
+      <div class="btns small">
+        <button type="button" data-shot="out">화면 캡처</button>
+        <button type="button" data-paste="out">클립보드에서 붙여넣기</button>
+        <label class="filebtn">파일 선택<input type="file" accept="image/*" data-file="out"></label>
+        <button type="button" data-clear="out">캡처 지우기</button>
+      </div>
+      <div class="stale hidden" id="outStale">출발지·목적지 또는 지도 서비스가 바뀌었습니다. 가는 편 경로를 다시 조회하고 거리와 캡처를 확인하세요.
+        <button type="button" data-ack="out">현재 조건으로 확인함</button></div>
+    </div>
+
+    <div class="route" data-dir="back">
+      <h3>오는 편 <span class="sub" id="backLabel"></span></h3>
+      <div class="btns">
+        <button type="button" class="primary" data-open="back">오는 편 길찾기</button>
+        <button type="button" data-copy="back-from">출발지 복사</button>
+        <button type="button" data-copy="back-to">목적지 복사</button>
+      </div>
+      <div class="linknote" id="backNote"></div>
+      <label class="field">오는 편 거리 (km)
+        <input type="number" id="distBack" step="0.1" min="0" placeholder="예: 73.6">
+      </label>
+      <div class="drop" tabindex="0" data-slot="back">
+        <div class="drop-hint">오는 편 캡처: 이 칸을 누른 뒤 Ctrl+V (Mac은 ⌘+V), 또는 이미지를 끌어다 놓기</div>
+        <img alt="" class="hidden">
+      </div>
+      <div class="btns small">
+        <button type="button" data-shot="back">화면 캡처</button>
+        <button type="button" data-paste="back">클립보드에서 붙여넣기</button>
+        <label class="filebtn">파일 선택<input type="file" accept="image/*" data-file="back"></label>
+        <button type="button" data-clear="back">캡처 지우기</button>
+      </div>
+      <div class="stale hidden" id="backStale">출발지·목적지 또는 지도 서비스가 바뀌었습니다. 오는 편 경로를 다시 조회하고 거리와 캡처를 확인하세요.
+        <button type="button" data-ack="back">현재 조건으로 확인함</button></div>
+    </div>
+
+    <div class="total">왕복 합계: <strong id="totalKm">-</strong></div>
+    <p class="help">캡처에는 출발지·목적지·경로선·거리(km)가 모두 보여야 합니다. 거리는 방향별로 조회한 값을 그대로 입력합니다.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>3. 오피넷 평균판매가격</legend>
+    <div class="btns">
+      <button type="button" class="primary" id="btnOpinet">오피넷 평균판매가격 열기</button>
+      <span class="cond" id="opinetCond"></span>
+    </div>
+    <ol class="steps">
+      <li>국내유가통계 → 주유소 → 평균판매가격으로 이동합니다. <span id="opinetTab"></span></li>
+      <li>기간에서 ‘일간’을 선택합니다.</li>
+      <li>조회 시작일과 종료일을 모두 <strong id="opinetDate">출장 출발일</strong>로 지정합니다.</li>
+      <li>유종과 평균 범위를 확인하고 조회합니다.</li>
+      <li>날짜·유종·평균판매가격(원/L)이 보이게 캡처합니다. 지역 평균이면 지역명도 넣습니다.</li>
+    </ol>
+    <label class="field">평균판매가격 (원/L)
+      <input type="number" id="price" step="0.01" min="0" placeholder="예: 1825.19">
+    </label>
+    <label class="inline"><input type="checkbox" id="pending"> 출발일 일간 유가가 아직 공개되지 않음 (‘출발일 유가 확인 대기’로 표시)</label>
+    <div class="info" id="pendingHint"></div>
+    <div class="drop" tabindex="0" data-slot="oil">
+      <div class="drop-hint">오피넷 캡처 첨부: 이 칸을 누른 뒤 Ctrl+V (Mac은 ⌘+V), 또는 이미지를 끌어다 놓기</div>
+      <img alt="" class="hidden">
+    </div>
+    <div class="btns small">
+      <button type="button" data-shot="oil">화면 캡처</button>
+        <button type="button" data-paste="oil">클립보드에서 붙여넣기</button>
+      <label class="filebtn">파일 선택<input type="file" accept="image/*" data-file="oil"></label>
+      <button type="button" data-clear="oil">캡처 지우기</button>
+    </div>
+    <div class="stale hidden" id="oilStale">출발일·유종·평균 범위가 바뀌었습니다. 오피넷에서 다시 조회하고 가격과 캡처를 확인하세요.
+      <button type="button" data-ack="oil">현재 조건으로 확인함</button></div>
+  </fieldset>
+
+  <fieldset>
+    <legend>4. 점검</legend>
+    <ul id="checklist" class="checklist"></ul>
+  </fieldset>
+</section>
+
+<section class="preview" aria-label="근거자료 미리보기">
+  <div class="preview-title no-print">A4 미리보기</div>
+  <article id="doc" class="a4"></article>
+</section>
+</main>
+
+<script src="config.js"></script>
+<script src="places.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
