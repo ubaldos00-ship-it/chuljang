@@ -470,21 +470,6 @@
     return run;
   }
   // 지도 캡처: 여러 방식으로 차례로 읽고, 소요 시간 줄의 거리를 찾으면 멈춘다
-  var MAP_PASSES = [[3, 170, "11"], [3, 0, "11"], [3, 0, "3"], [2, 0, "11"]];
-  // 지도 캡처: 여러 방식으로 읽어 후보를 모은다. 두 번 이상 읽고 같은 값이 겹치면 멈춘다.
-  function readMapKm(im) {
-    var all = [], i = 0;
-    function next() {
-      if (i >= MAP_PASSES.length) return Promise.resolve(pickRoute(all));
-      var p = MAP_PASSES[i++], c = ocrCanvas(im, p[0], p[1]);
-      return ocrRun(c, p[2]).then(function (res) {
-        all = all.concat(findKm(res.data, c.scale));
-        var b = pickRoute(all);
-        return i >= 2 && b && b.tier === 2 && b.n >= 2 ? b : next();
-      });
-    }
-    return next();
-  }
   function ocrBox(slot) {
     var id = slot + "Ocr", el = $(id);
     if (!el) {
@@ -496,56 +481,107 @@
   }
   function ocrMsg(slot, html, cls) { var el = ocrBox(slot); el.innerHTML = html; el.className = "geo-status ocr" + (cls ? " " + cls : ""); }
 
-  // 캡처 한 번 읽은 결과에서 거리 후보를 모두 뽑는다. y 는 확대 전 원래 이미지 기준.
-  // tier 2: 소요 시간(분·시간)과 같은 줄, 1: 소수점 있는 거리, 0: 정수 거리(축척 막대 등)
-  // 길 안내 줄(예: 동서대로 5.1km 이동)은 구간 거리라 뺀다.
-  function findKm(data, k) {
-    k = k || 1;
-    var lines = (data.lines && data.lines.length)
-      ? data.lines.map(function (l) { return { t: l.text || "", y: l.bbox ? l.bbox.y0 : 0, x: l.bbox ? l.bbox.x0 : 0 }; })
-      : (data.text || "").split("\n").map(function (t, i) { return { t: t, y: i * 20, x: 0 }; });
-    var out = [];
-    function add(v, tier, line, at) {
-      if (v > 0 && v < 2000) out.push({ v: v, tier: tier, y: line.y / k, x: (line.x + at) / k });
+  // ---------- 지도 캡처 거리 읽기 ----------
+  // 방법: 캡처 전체를 두 번 읽어 맨 위 경로 요약 줄(예: 1시간 42분 | 148km)을 찾는다.
+  //       그 줄만 잘라 크게 키워 다시 읽고, 읽은 값들의 다수결로 정한다.
+  // 길 안내 줄(경부고속도로 129km →, 동서대로 5.1km 이동)은 구간 거리라 뺀다.
+  var SEG_RE = /[가-힣)]+(로|길|IC|JC)\s*[0-9OoIl|aSBZ][0-9OoIl|aSBZ.,\s]*(k|ㄴ|ㅁ|-|>|$)|->|→|원활|서행|정체|이동|방면|회전|진입|진출|출구|합류|분기|택시비|통행료|연료비|주유비/;
+  function fixDigits(t) {
+    return t.replace(/[Oo]/g, "0").replace(/[Il|]/g, "1").replace(/a/g, "4").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2");
+  }
+  // 한 줄에서 경로 거리(km)를 읽는다. 못 읽으면 null.
+  function kmFromLine(t) {
+    // 1) 소요 시간 뒤 첫 숫자 (카카오: 1시간 54분 144.7km, 소수점 놓친 144 7km 포함)
+    if (/\d\s*(시간|분)/.test(t)) {
+      var rest = t.replace(/^.*?\d+\s*시간\s*\d{1,2}\s*[분8B]?\s*/, "").replace(/^.*?\d+\s*분\s*/, "").replace(/^[|\s:;,]+/, "");
+      var d = rest.match(/^(\d{1,4})\s*(?:[.,]\s*|\s)(\d)(?!\d)\s*(k\s*m)?/i) || rest.match(/^(\d{1,4})()\s*k\s*m/i);
+      if (d) return parseFloat(d[1] + (d[2] ? "." + d[2] : ""));
     }
-    lines.forEach(function (line) {
-      if (/이동|방면|회전|진입|진출|출구|합류|분기/.test(line.t)) return;
-      var timed = /분|시간/.test(line.t);
-      if (timed) {
-        // 소요 시간 뒤의 첫 거리만 본다. 시간 부분(예: 1시간 54분, 1시간 548)을 먼저 지운다.
-        var rest = line.t.replace(/^.*?\d+\s*시간\s*\d{1,2}\s*[분8B]?\s*/, "").replace(/^.*?\d+\s*분\s*/, "");
-        var off = line.t.length - rest.length;
-        // 소수점을 빠뜨리고 읽은 경우도 받는다 (예: 144 7km → 144.7)
-        var d = rest.match(/^\D{0,3}?(\d{1,4})\s*(?:[.,]\s*|\s)(\d)(?!\d)\s*(k\s*m)?/i) || rest.match(/^\D{0,3}?(\d{1,4})()\s*k\s*m/i);
-        if (d) { add(parseFloat(d[1] + (d[2] ? "." + d[2] : "")), 2, line, off); return; }
-      }
-      var re = /(\d{1,4}(?:[.,]\d{1,2})?)\s*k\s*m(?![a-z])/gi, m;
-      while ((m = re.exec(line.t))) {
-        // 앞에 숫자가 띄어 붙어 있으면(144 7km) 소수점을 놓친 것이라 건너뛴다
-        if (/\d\s$/.test(line.t.slice(0, m.index))) continue;
-        add(parseFloat(m[1].replace(",", ".")), /[.,]/.test(m[1]) ? 1 : 0, line, m.index);
-      }
-    });
-    return out;
+    // 2) km 바로 앞 숫자. 숫자와 닮은 글자는 고친다 (1a8km → 148)
+    var re = /([0-9OoIl|aSBZ]{1,4})(?:\s*[.,]\s*([0-9])|\s([0-9]))?\s*k\s*m(?![a-z])/gi, m;
+    while ((m = re.exec(t))) {
+      if (!/\d/.test(m[1])) continue;
+      var n = fixDigits(m[1]);
+      if (!/^\d+$/.test(n)) continue;
+      var v = parseFloat(n + ((m[2] || m[3]) ? "." + (m[2] || m[3]) : ""));
+      if (v > 0 && v < 2000) return v;
+    }
+    return null;
   }
-  // 경로가 여러 개면 화면 맨 위(추천 경로)의 거리를 쓴다.
-  // 맨 위 줄 근처 후보 가운데 여러 번 읽힌 값, 그다음 소요 시간 줄 값을 고른다.
-  function pickRoute(cands) {
-    var pool = cands.filter(function (c) { return c.tier >= 1; });
-    if (!pool.length) pool = cands.slice();
-    if (!pool.length) return null;
-    var topY = Math.min.apply(null, pool.map(function (c) { return c.y; }));
-    var near = pool.filter(function (c) { return c.y <= topY + 12; });
-    var votes = {};
-    near.forEach(function (c) { var key = c.v.toFixed(1); votes[key] = votes[key] || { v: c.v, n: 0, tier: 0 }; votes[key].n++; votes[key].tier = Math.max(votes[key].tier, c.tier); });
-    var best = null;
-    Object.keys(votes).forEach(function (key) {
-      var o = votes[key];
-      // 같은 횟수면 소요 시간 줄 값, 그다음 큰 값 (잘못 읽은 조각은 보통 전체 거리보다 작다)
-      if (!best || o.n > best.n || (o.n === best.n && (o.tier > best.tier || (o.tier === best.tier && o.v > best.v)))) best = o;
+  // 한 번 읽은 결과에서 경로 요약 줄 후보 (원래 이미지 좌표)
+  function summaryLines(data, k) {
+    return (data.lines || []).map(function (l) {
+      return { t: l.text || "", x0: l.bbox.x0 / k, y0: l.bbox.y0 / k, x1: l.bbox.x1 / k, y1: l.bbox.y1 / k };
+    }).filter(function (l) {
+      if (SEG_RE.test(l.t)) return false;
+      l.v = kmFromLine(l.t);
+      return l.v !== null && l.v > 0 && l.v < 2000;
     });
-    return best;
   }
+  // 줄 하나를 잘라 글자 높이가 충분하도록 키운다
+  function cropCanvas(im, b, targetH, bw) {
+    var x0 = Math.max(0, b.x0 - 8), y0 = Math.max(0, b.y0 - 6);
+    var x1 = Math.min(im.naturalWidth, b.x1 + 12), y1 = Math.min(im.naturalHeight, b.y1 + 6);
+    var w = x1 - x0, h = y1 - y0, k = Math.max(1, Math.min(8, targetH / h));
+    var c = document.createElement("canvas");
+    c.width = Math.round(w * k); c.height = Math.round(h * k);
+    var g = c.getContext("2d");
+    g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = "high";
+    g.drawImage(im, x0, y0, w, h, 0, 0, c.width, c.height);
+    if (bw) {
+      var d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+      for (var i = 0; i < px.length; i += 4) {
+        var v = (0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]) < bw ? 0 : 255;
+        px[i] = px[i + 1] = px[i + 2] = v;
+      }
+      g.putImageData(d, 0, 0);
+    }
+    return c;
+  }
+  // deep: ‘다시 읽기’ 때 더 여러 방식으로 읽는다
+  function readMapKm(im, deep) {
+    var passes = [[3, 170, "11"], [3, 0, "11"]];
+    var extra = [[3, 0, "3"], [2, 0, "11"], [4, 140, "11"]];
+    var lines = [];
+    function runPass(p) {
+      var c = ocrCanvas(im, p[0], p[1]);
+      return ocrRun(c, p[2]).then(function (res) { lines = lines.concat(summaryLines(res.data, c.scale)); });
+    }
+    function seq(list) {
+      return list.reduce(function (pr, p) { return pr.then(function () { return runPass(p); }); }, Promise.resolve());
+    }
+    return seq(passes).then(function () {
+      if (!lines.length || deep) return seq(extra);
+    }).then(function () {
+      if (!lines.length) return null;
+      // 맨 위 요약 줄 (가장 위쪽 y). 같은 줄로 읽힌 것들만 모은다.
+      var top = lines.reduce(function (a, b) { return b.y0 < a.y0 ? b : a; });
+      var same = lines.filter(function (l) { return Math.abs(l.y0 - top.y0) <= 15; });
+      var box = same.reduce(function (a, b) { return (b.x1 - b.x0) > (a.x1 - a.x0) ? b : a; });
+      var votes = [];
+      same.forEach(function (l) { votes.push({ v: l.v, w: 1 }); });
+      var crops = deep ? [[140, 0], [140, 170], [220, 0], [220, 170]] : [[140, 0], [140, 170]];
+      return crops.reduce(function (pr, cr) {
+        return pr.then(function () {
+          return ocrRun(cropCanvas(im, box, cr[0], cr[1]), "7").then(function (res) {
+            var t = (res.data.text || "").replace(/\n/g, " ");
+            if (SEG_RE.test(t)) return;
+            var v = kmFromLine(t);
+            if (v !== null && v > 0 && v < 2000) votes.push({ v: v, w: 2 });
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        var tally = {};
+        votes.forEach(function (o) { var key = o.v.toFixed(1); tally[key] = tally[key] || { v: o.v, w: 0 }; tally[key].w += o.w; });
+        var list = Object.keys(tally).map(function (key) { return tally[key]; })
+          .sort(function (a, b) { return b.w - a.w || b.v - a.v; });
+        var total = votes.reduce(function (s, o) { return s + o.w; }, 0);
+        return { v: list[0].v, sure: list.length === 1 || list[0].w * 2 > total, cands: list.map(function (o) { return o.v; }) };
+      });
+    });
+  }
+
   function findPrice(text) {
     var want = (S.date || "").replace(/-/g, ""), rows = [], header = null;
     text.split("\n").forEach(function (line) {
@@ -573,21 +609,21 @@
     if (cur === null) {
       S[field] = shown; S.demo[field] = false; mark(field === "price" ? "oilPrice" : slot + "Dist");
       syncInputs(); render();
-      ocrMsg(slot, "캡처에서 읽어 입력함: <b>" + esc(withComma(shown)) + " " + unit + "</b> · 캡처의 숫자와 같은지 확인하세요." + (extra || ""), extra ? "warn" : "ok");
+      ocrMsg(slot, "캡처에서 읽어 입력함: <b>" + esc(withComma(shown)) + " " + unit + "</b> · 캡처의 숫자와 같은지 확인하세요." + (extra || ""), extra && /주의/.test(extra) ? "warn" : "ok");
     } else if (Math.abs(cur - v) > 1e-9) {
       ocrMsg(slot, "캡처에서 읽은 값 <b>" + esc(withComma(shown)) + " " + unit + "</b>이(가) 입력값과 다릅니다. " +
         '<button type="button" data-ocrapply="' + field + ":" + shown + ":" + slot + '">읽은 값 적용</button>' + (extra || ""), "warn");
     } else {
-      ocrMsg(slot, "캡처의 값과 입력값이 같습니다: " + esc(withComma(shown)) + " " + unit + (extra || ""), extra ? "warn" : "ok");
+      ocrMsg(slot, "캡처의 값과 입력값이 같습니다: " + esc(withComma(shown)) + " " + unit + (extra || ""), extra && /주의/.test(extra) ? "warn" : "ok");
     }
   }
 
-  function readCapture(slot, src) {
+  function readCapture(slot, src, deep) {
     var my = ++OCR.seq[slot];
     ocrMsg(slot, OCR.worker ? "캡처에서 숫자를 읽는 중…" : "캡처에서 숫자를 읽는 중… (처음 한 번 글자 인식 자료를 내려받습니다)");
     // 오피넷 표는 2배·기본 모드(3) 한 번, 지도는 readMapKm 의 여러 방식으로 읽는다
     var job = loadImg(src).then(function (im) {
-      return slot === "oil" ? ocrRun(ocrCanvas(im, 2, 0), "3") : readMapKm(im).then(function (km) { return { km: km }; });
+      return slot === "oil" ? ocrRun(ocrCanvas(im, 2, 0), "3") : readMapKm(im, deep).then(function (km) { return { km: km }; });
     });
     job.then(function (res) {
       if (my !== OCR.seq[slot]) return;
@@ -603,10 +639,15 @@
           }).join(" ") + extra, "warn");
         } else ocrMsg("oil", "캡처에서 가격을 읽지 못했습니다. 직접 입력하세요." + extra, "warn");
       } else {
-        var km = res.km;
-        if (km) offerValue(slot, slot === "out" ? "distOut" : "distBack", km.v, "km",
-          km.tier < 2 ? "<br>주의: 소요 시간 옆의 거리를 찾지 못해 다른 위치의 숫자를 읽었습니다. 꼭 확인하세요." : "");
-        else ocrMsg(slot, "캡처에서 거리(km)를 읽지 못했습니다. 거리가 보이게 캡처하거나 직접 입력하세요.", "warn");
+        var km = res.km, field = slot === "out" ? "distOut" : "distBack";
+        var again = ' <button type="button" data-reread="' + slot + '">다시 읽기</button>';
+        if (!km) { ocrMsg(slot, "캡처에서 거리(km)를 읽지 못했습니다. 거리가 크게 보이게 캡처하거나 직접 입력하세요." + again, "warn"); return; }
+        var others = km.cands.filter(function (v) { return v !== km.v; });
+        var pick = others.length ? "<br>다른 후보: " + others.map(function (v) {
+          return '<button type="button" data-ocrapply="' + field + ":" + v.toFixed(1) + ":" + slot + '">' + v.toFixed(1) + " km</button>";
+        }).join(" ") : "";
+        if (deep) { S[field] = ""; } // 다시 읽기는 읽은 값으로 바꾼다
+        offerValue(slot, field, km.v, "km", (km.sure ? "" : "<br>주의: 읽을 때마다 값이 달랐습니다. 캡처의 숫자와 꼭 비교하세요.") + pick + again);
       }
     }).catch(function () {
       if (my !== OCR.seq[slot]) return;
@@ -614,6 +655,13 @@
     });
   }
   document.addEventListener("click", function (e) {
+    var rr = e.target.dataset && e.target.dataset.reread;
+    if (rr) {
+      if (!imgs[rr]) { alert("먼저 캡처를 첨부하세요."); return; }
+      ocrMsg(rr, "더 꼼꼼하게 다시 읽는 중… (20~40초)");
+      readCapture(rr, imgs[rr], true);
+      return;
+    }
     var a = e.target.dataset && e.target.dataset.ocrapply;
     if (!a) return;
     var p = a.split(":"), field = p[0], v = p[1], slot = p[2];
