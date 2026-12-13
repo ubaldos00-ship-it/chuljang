@@ -118,7 +118,9 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right
   .preview { position: static; }
   .a4 { width: auto; min-height: 0; box-shadow: none; padding: 0; margin: 0; }
   .fig img { max-height: 240mm; }
-  .a4.land { width: auto; height: 192mm; padding: 0; }
+  /* 가로 1장: 브라우저가 머리말·꼬리말(날짜·주소)을 넣어도 1쪽에 들어가게 높이를 줄인다 */
+  html, body { height: auto !important; }
+  .a4.land { width: auto; height: 176mm; padding: 0 8mm; box-sizing: border-box; overflow: hidden; break-after: avoid; page-break-after: avoid; break-inside: avoid; }
   .a4.land .fig img { max-height: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
@@ -184,3 +186,14 @@ button.mappick { background: #1f5fbf; border-color: #1f5fbf; color: #fff; font-w
 /* 파일 직접 열기 경고 */
 .notice.filewarn { margin: 10px 16px 0; background: #fde7e6; color: #8a1c12; border: 1px solid #f3b5ae; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
 .notice.filewarn code { background: #fff; padding: 1px 4px; border-radius: 3px; }
+
+/* 경유지 */
+.via-row { border: 1px solid var(--line); border-radius: 8px; padding: 8px; margin: 6px 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+.via-row > b { grid-row: span 2; font-size: 12.5px; color: #1f5fbf; }
+.via-row input { min-width: 0; }
+.via-row .via-btns, .via-row .via-where, .via-row .geo-list { grid-column: 2; display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.via-row .via-btns button { font-size: 12px; padding: 3px 8px; }
+.doc-table .addr-in { color: #555; font-size: 0.9em; margin-left: 4px; }
+.a4.land .doc-table.dense { font-size: 9.8px; }
+.a4.land .doc-table.dense th, .a4.land .doc-table.dense td { padding: 2px 5px; }
+.a4.land .doc-table.dense .addr { font-size: 9px; }
