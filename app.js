@@ -225,6 +225,8 @@
     fillSelect($("officeSel"), items, S.officeId);
   }
   function buildDestSelects() {
+    // 시·도, 시·군·구 거르기는 화면에서 뺐다. 저장된 거르기 값은 지운다.
+    S.destSido = ""; S.destSigungu = "";
     var sidos = Object.keys(window.REGIONS);
     fillSelect($("destSido"), [{ v: "", t: "시·도 전체" }].concat(sidos.map(function (s) { return { v: s, t: s }; })), S.destSido);
     var sgg = S.destSido ? window.REGIONS[S.destSido] || [] : [];
@@ -1003,7 +1005,7 @@
   function viaSet(i, c, keepName) {
     var v = S.via[i]; if (!v) return;
     v.lat = c.lat.toFixed(6); v.lng = c.lng.toFixed(6);
-    if (c.addr) v.addr = c.addr;
+    if (c.addr) { v.addr = c.addr; v.addrAuto = true; }
     if (!v.name && c.name && !keepName) v.name = c.name;
     viaRedraw();
   }
@@ -1042,6 +1044,13 @@
     if (!f || !row) return;
     var v = S.via[+row.dataset.i];
     v[f] = e.target.value; v.lat = ""; v.lng = ""; // 바뀐 이름·주소로 다시 찾게 한다
+    // 이름을 고치면 이전 검색으로 채운 주소를 비운다 (새 이름으로 다시 찾게)
+    if (f === "name" && v.addrAuto) {
+      v.addr = ""; v.addrAuto = false;
+      var ai = row.querySelector('input[data-via="addr"]'); if (ai) ai.value = "";
+      var gl = row.querySelector(".geo-list"); if (gl) gl.innerHTML = "";
+    }
+    if (f === "addr") v.addrAuto = false;
     $("viaList").dataset.key = viaKey();
     render();
   });
@@ -1059,7 +1068,7 @@
       var i2 = +ds.viamap, v = S.via[i2];
       mapPick("via", { label: "경유지" + (i2 + 1), place: v, onPick: function (pk) {
         v.lat = pk.lat.toFixed(6); v.lng = pk.lng.toFixed(6);
-        if (pk.addr) v.addr = pk.addr;
+        if (pk.addr) { v.addr = pk.addr; v.addrAuto = true; }
         if (!v.name && pk.name) v.name = pk.name;
         viaRedraw();
       } });
