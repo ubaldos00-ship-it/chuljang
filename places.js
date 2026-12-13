@@ -1,20 +1,27 @@
-// 공개 가능한 예시 장소와 행정구역 목록.
-// 좌표(lat, lng)는 WGS84. 좌표가 없는 장소는 lat/lng 를 비워 둔다.
+// 출발지·도착지 등록 장소.
+// 좌표(lat, lng)는 WGS84. 2026-12-13 카카오 장소 검색으로 확인했다.
 // 시·군·구 목록은 2026-12-07 오피넷 지역 선택 목록을 기준으로 정리했다.
 
-window.OFFICES = [
-  { id: "o-seoul-cityhall", name: "서울특별시청 (예시)", addr: "서울특별시 중구 세종대로 110", lat: 37.566535, lng: 126.977969 },
-  { id: "o-daejeon-gov", name: "정부대전청사 (예시)", addr: "대전광역시 서구 청사로 189", lat: 36.3586, lng: 127.3846 },
-  { id: "o-noxy", name: "좌표 없는 사무실 (예시)", addr: "세종특별자치시 한누리대로 2130", lat: null, lng: null }
-];
+(function () {
+  var offices = [
+    { id: "dn-main",      sido: "대구광역시", sigungu: "북구",   name: "동북지방데이터청",            addr: "대구광역시 북구 동암로 64",               lat: 35.944681, lng: 128.557861 },
+    { id: "dn-gyeongsan", sido: "경상북도",   sigungu: "경산시", name: "동북지방데이터청 경산분소",   addr: "경상북도 경산시 자인면 일연로 109-34",    lat: 35.822119, lng: 128.815556 },
+    { id: "dn-sangju",    sido: "경상북도",   sigungu: "상주시", name: "동북지방데이터청 상주사무소", addr: "경상북도 상주시 남성3길 22",              lat: 36.411362, lng: 128.160905 },
+    { id: "dn-gumi",      sido: "경상북도",   sigungu: "구미시", name: "동북지방데이터청 구미사무소", addr: "경상북도 구미시 봉곡로10길 11-11",        lat: 36.147061, lng: 128.311938 },
+    { id: "dn-andong",    sido: "경상북도",   sigungu: "안동시", name: "동북지방데이터청 안동사무소", addr: "경상북도 안동시 마들6길 62",              lat: 36.549893, lng: 128.759789 },
+    { id: "dn-pohang",    sido: "경상북도",   sigungu: "포항시", name: "동북지방데이터청 포항사무소", addr: "경상북도 포항시 북구 용흥로28번길 9",     lat: 36.034962, lng: 129.356253 },
+    { id: "dn-cheongsong",sido: "경상북도",   sigungu: "청송군", name: "동북지방데이터청 청송분소",   addr: "경상북도 청송군 진보면 못안길 14",        lat: 36.533186, lng: 129.035526 },
+    { id: "dn-uljin",     sido: "경상북도",   sigungu: "울진군", name: "동북지방데이터청 울진분소",   addr: "경상북도 울진군 울진읍 옥계현충길 15",    lat: 36.993865, lng: 129.399234 }
+  ];
 
-window.PLACES = [
-  { id: "p-dcc", sido: "대전광역시", sigungu: "유성구", name: "대전컨벤션센터", addr: "대전광역시 유성구 엑스포로 107", lat: 36.3755, lng: 127.3917 },
-  { id: "p-kintex1", sido: "경기도", sigungu: "고양시", name: "제1전시장", addr: "경기도 고양시 일산서구 킨텍스로 217-60 (킨텍스)", lat: 37.6684, lng: 126.7456 },
-  { id: "p-bexco1", sido: "부산광역시", sigungu: "해운대구", name: "제1전시장", addr: "부산광역시 해운대구 APEC로 55 (벡스코)", lat: 35.1690, lng: 129.1360 },
-  { id: "p-alpensia", sido: "강원특별자치도", sigungu: "평창군", name: "알펜시아리조트", addr: "강원특별자치도 평창군 대관령면 솔봉로 325", lat: 37.6553, lng: 128.6716 },
-  { id: "p-daejeon-gov", sido: "대전광역시", sigungu: "서구", name: "정부대전청사", addr: "대전광역시 서구 청사로 189", lat: 36.3586, lng: 127.3846 }
-];
+  // 출발지 목록
+  window.OFFICES = offices;
+
+  // 도착지 목록: 사무실 + 방문 기관
+  window.PLACES = offices.concat([
+    { id: "p-daejeon-gov", sido: "대전광역시", sigungu: "서구", name: "정부대전청사", addr: "대전광역시 서구 청사로 189", lat: 36.361245, lng: 127.384892 }
+  ]);
+})();
 
 // 목적지 범위 선택용 시·도 → 시·군·구
 window.REGIONS = {

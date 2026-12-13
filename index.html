@@ -11,7 +11,6 @@
 <header class="appbar no-print">
   <h1>근무지 외 출장 근거자료 작성기</h1>
   <div class="appbar-actions">
-    <button type="button" id="btnDemo" class="ghost">시연용 예시 채우기</button>
     <button type="button" id="btnReset" class="ghost">모두 지우기</button>
     <select id="layout" aria-label="출력 형식">
       <option value="land">가로 A4 1장</option>
@@ -24,14 +23,19 @@
 <main class="layout">
 <section class="form no-print" aria-label="입력">
 
-  <div class="notice">입력값과 캡처는 이 브라우저 안에서만 처리합니다. 단, ‘좌표 찾기’는 입력한 장소 이름·주소를 지도 검색 서비스(카카오 또는 OpenStreetMap)로 보냅니다. 캡처 이미지는 새로고침하면 지워집니다.</div>
+  <div class="notice">입력값과 캡처는 이 브라우저 안에서만 처리합니다. 단, ‘좌표 찾기’는 입력한 장소 이름·주소를 지도 검색 서비스(카카오 또는 OpenStreetMap)로 보냅니다. 캡처 이미지는 새로고침하면 지워집니다. 캡처의 거리·가격은 이 브라우저에서 글자 인식으로 읽습니다. 이미지는 밖으로 보내지 않고, 처음 한 번 인식 프로그램만 jsDelivr 에서 내려받습니다.</div>
 
   <fieldset>
     <legend>1. 출장 정보</legend>
 
-    <label class="field">출장 출발일 <small>(오피넷 유가 기준일)</small>
-      <input type="date" id="date">
-    </label>
+    <div class="row dates">
+      <label class="field">출장 출발일 <small>(오피넷 유가 기준일)</small>
+        <input type="date" id="date">
+      </label>
+      <label class="field">출장 도착일 <small>(2일 이상 출장일 때만 입력)</small>
+        <input type="date" id="endDate">
+      </label>
+    </div>
 
     <div class="field">
       <span class="label">출발지 (사무실)</span>
@@ -45,6 +49,7 @@
         </div>
         <div class="geo">
           <button type="button" data-geo="office">좌표 찾기</button>
+          <button type="button" class="mappick" data-mappick="office">지도에서 출발지 선택</button>
           <span class="geo-status" id="officeGeoStatus">이름이나 주소를 입력하면 좌표를 자동으로 찾습니다.</span>
         </div>
         <div class="geo-list" id="officeGeoList"></div>
@@ -68,6 +73,7 @@
         </div>
         <div class="geo">
           <button type="button" data-geo="dest">좌표 찾기</button>
+          <button type="button" class="mappick" data-mappick="dest">지도에서 도착지 선택</button>
           <span class="geo-status" id="destGeoStatus">이름이나 주소를 입력하면 좌표를 자동으로 찾습니다.</span>
         </div>
         <div class="geo-list" id="destGeoList"></div>
@@ -89,6 +95,10 @@
         <select id="regionSido"></select>
       </div>
     </div>
+
+    <label class="field">비고 <small>(선택, 문서에 그대로 표시)</small>
+      <textarea id="note" rows="2" placeholder="예) 동승자: 00과 홍길동"></textarea>
+    </label>
   </fieldset>
 
   <fieldset>
@@ -97,6 +107,21 @@
       <span class="label">지도 서비스</span>
       <label class="inline"><input type="radio" name="map" value="naver"> 네이버지도</label>
       <label class="inline"><input type="radio" name="map" value="kakao"> 카카오맵</label>
+    </div>
+
+    <div class="capbox">
+      <strong>캡처 방법</strong>
+      <ol>
+        <li>길찾기·오피넷 버튼은 화면 오른쪽에 <b>지도 창</b>을 따로 띄웁니다. 작성기 화면은 그대로 남습니다.</li>
+        <li><b>지도 창 연결</b>을 한 번 누르고, 공유 창에서 ‘지도 창’ 탭(또는 창)을 고릅니다.</li>
+        <li>각 칸의 <b>화면 캡처</b>를 누르면 지도 창 화면이 나옵니다. 마우스로 범위를 끌어 지정하고 첨부합니다.</li>
+      </ol>
+      <div class="btns small">
+        <button type="button" id="btnShare" class="shot">지도 창 연결</button>
+        <button type="button" id="btnUnshare" class="hidden">연결 끊기</button>
+        <span class="geo-status" id="shareStatus">연결 안 됨</span>
+      </div>
+      <p class="help">다른 방법: 운영체제 범위 캡처 후 붙여넣기. Mac은 ⌘+Ctrl+Shift+4 로 범위를 끌면 클립보드에 저장됩니다. Windows는 Win+Shift+S 입니다. 그다음 첨부 칸을 누르고 Ctrl+V (Mac은 ⌘+V).</p>
     </div>
 
     <div class="route" data-dir="out">
@@ -115,7 +140,7 @@
         <img alt="" class="hidden">
       </div>
       <div class="btns small">
-        <button type="button" data-shot="out">화면 캡처</button>
+        <button type="button" class="shot" data-shot="out">화면 캡처 (범위 지정)</button>
         <button type="button" data-paste="out">클립보드에서 붙여넣기</button>
         <label class="filebtn">파일 선택<input type="file" accept="image/*" data-file="out"></label>
         <button type="button" data-clear="out">캡처 지우기</button>
@@ -140,7 +165,7 @@
         <img alt="" class="hidden">
       </div>
       <div class="btns small">
-        <button type="button" data-shot="back">화면 캡처</button>
+        <button type="button" class="shot" data-shot="back">화면 캡처 (범위 지정)</button>
         <button type="button" data-paste="back">클립보드에서 붙여넣기</button>
         <label class="filebtn">파일 선택<input type="file" accept="image/*" data-file="back"></label>
         <button type="button" data-clear="back">캡처 지우기</button>
@@ -175,7 +200,7 @@
       <img alt="" class="hidden">
     </div>
     <div class="btns small">
-      <button type="button" data-shot="oil">화면 캡처</button>
+      <button type="button" class="shot" data-shot="oil">화면 캡처 (범위 지정)</button>
         <button type="button" data-paste="oil">클립보드에서 붙여넣기</button>
       <label class="filebtn">파일 선택<input type="file" accept="image/*" data-file="oil"></label>
       <button type="button" data-clear="oil">캡처 지우기</button>

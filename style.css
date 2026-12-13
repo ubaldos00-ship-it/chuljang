@@ -135,3 +135,52 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right
 .geo-list button .q { font-size: 11px; margin-left: 4px; }
 .geo-list button .q.exact { color: var(--ok); }
 .geo-list button .q.approx { color: var(--warn); }
+
+/* 비고 */
+textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; width: 100%; resize: vertical; font-weight: 400; }
+.doc-table .note { white-space: pre-wrap; }
+
+/* 캡처 도구 */
+.capbox { margin-top: 10px; padding: 10px 12px; background: #f6f8fb; border-radius: 8px; font-size: 12.5px; }
+.capbox ol { margin: 6px 0 8px; padding-left: 18px; line-height: 1.6; }
+.capbox .help { margin-top: 8px; }
+
+/* 범위 지정 창 */
+.crop { position: fixed; inset: 0; z-index: 50; background: rgba(15,20,30,.85); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; }
+.crop .crop-bar { display: flex; gap: 8px; align-items: center; color: #fff; font-size: 13px; }
+.crop .crop-stage { position: relative; max-width: 96vw; max-height: 80vh; cursor: crosshair; user-select: none; }
+.crop canvas { display: block; max-width: 96vw; max-height: 80vh; }
+.crop .crop-sel { position: absolute; border: 2px solid #ffcc00; box-shadow: 0 0 0 9999px rgba(0,0,0,.45); pointer-events: none; }
+
+/* 캡처 글자 읽기 결과 */
+.geo-status.ocr { margin-top: 6px; }
+.geo-status.ocr button { margin-left: 4px; padding: 2px 8px; font-size: 12px; }
+
+/* 화면 캡처 버튼 강조 */
+button.shot { background: #d9480f; border-color: #d9480f; color: #fff; font-weight: 700; padding: 8px 16px; box-shadow: 0 2px 6px rgba(217,72,15,.35); }
+button.shot::before { content: "⎙ "; }
+button.shot:hover { background: #b93c0b; border-color: #b93c0b; }
+
+/* 출발일·도착일 나란히 */
+.row.dates { display: flex; gap: 12px; flex-wrap: wrap; }
+.row.dates .field { flex: 1 1 180px; }
+/* 결과표 칸: 캡처 칸과 같은 제목 줄 */
+.a4.land .fig.sum .doc-table { flex: 0 0 auto; }
+
+/* 지도에서 위치 고르기 */
+button.mappick { background: #1f5fbf; border-color: #1f5fbf; color: #fff; font-weight: 600; }
+.mapdlg { position: fixed; inset: 0; z-index: 60; background: rgba(15,20,30,.6); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mapdlg-in { background: #fff; border-radius: 10px; width: min(1000px, 96vw); height: min(760px, 94vh); display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.mapdlg-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.mapdlg-head span { color: #555; }
+.mapdlg-search { display: flex; gap: 6px; }
+.mapdlg-search input { flex: 1; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.mapdlg-list { display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.mapdlg-list button { font-size: 12px; padding: 3px 8px; }
+.mapdlg-map { flex: 1; min-height: 200px; border: 1px solid #ccc; border-radius: 6px; }
+.mapdlg-info { font-size: 12.5px; }
+.mapdlg-foot { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* 파일 직접 열기 경고 */
+.notice.filewarn { margin: 10px 16px 0; background: #fde7e6; color: #8a1c12; border: 1px solid #f3b5ae; padding: 10px 12px; border-radius: 8px; font-size: 13px; }
+.notice.filewarn code { background: #fff; padding: 1px 4px; border-radius: 3px; }
