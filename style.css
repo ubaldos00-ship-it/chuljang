@@ -120,7 +120,8 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right
   .fig img { max-height: 240mm; }
   /* 가로 1장: 브라우저가 머리말·꼬리말(날짜·주소)을 넣어도 1쪽에 들어가게 높이를 줄인다 */
   html, body { height: auto !important; }
-  .a4.land { width: auto; height: 176mm; padding: 0 8mm; box-sizing: border-box; overflow: hidden; break-after: avoid; page-break-after: avoid; break-inside: avoid; }
+  /* 쪽 나눔 금지(break-inside)는 쓰지 않는다. 쪽 높이가 모자라면 Safari 가 통째로 다음 쪽으로 넘겨 첫 쪽이 비기 때문 */
+  .a4.land { width: auto; height: 172mm; padding: 0 8mm; box-sizing: border-box; overflow: hidden; }
   .a4.land .fig img { max-height: none; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
