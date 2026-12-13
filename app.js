@@ -370,7 +370,8 @@
   function renderDoc(o, d, t) {
     function placeCell(p) {
       if (!placeOk(p)) return missTag();
-      return esc(p.name) + '<div class="addr">' + esc(p.addr) + "</div>";
+      // 이름과 주소를 한 줄에 쓴다
+      return esc(p.name) + ' <span class="addr-in">' + esc(p.addr) + "</span>";
     }
     function km(v, demo, slot) {
       return num(v) === null ? missTag() : esc(v) + " km" + demoTag(demo) + staleTag(slot);
@@ -405,9 +406,10 @@
     ];
     var vl = viaList();
     if (vl.length) {
-      rows.splice(3, 0, ["경유지", vl.map(function (v, i) {
-        return (i + 1) + ") " + esc(v.name || v.addr) + (v.name && v.addr ? ' <span class="addr-in">' + esc(v.addr) + "</span>" : "");
-      }).join("<br>") + '<div class="addr">오는 편: ' + (S.viaBack ? "같은 경유지를 거꾸로 지남" : "경유 없음") + "</div>"]);
+      // 출발지 → 경유지 → 목적지 순서. 경유지는 작은 글자로 쓴다
+      rows.splice(2, 0, ["경유지", '<div class="via-cell">' + vl.map(function (v, i) {
+        return "<div>" + (i + 1) + ") " + esc(v.name || v.addr) + (v.name && v.addr ? ' <span class="addr-in">' + esc(v.addr) + "</span>" : "") + "</div>";
+      }).join("") + "</div>"]);
     }
     if ((S.note || "").trim()) rows.push(["비고", '<span class="note">' + esc(S.note.trim()) + "</span>"]);
 
@@ -424,7 +426,7 @@
 
     // 결과표에도 캡처와 같은 소제목·설명 줄을 붙여 옆 칸과 높이를 맞춘다
     var table = '<section class="fig sum"><h2>근거자료 결과</h2><div class="cap">출장 정보 · 왕복 거리 · 출발일 유가</div>' +
-      '<table class="doc-table' + (rows.length >= 13 ? " dense" : "") + '"><tbody>' +
+      '<table class="doc-table' + (rows.length + Math.max(0, vl.length - 1) >= 13 ? " dense" : "") + '"><tbody>' +
       rows.map(function (r) { return "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>"; }).join("") +
       "</tbody></table></section>";
     var figs =
