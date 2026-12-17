@@ -69,6 +69,7 @@ label.inline { display: inline-flex; align-items: center; gap: 6px; margin-right
 .checklist li.warn::before { content: "! "; color: var(--warn); font-weight: 700; }
 .checklist li.ok { color: var(--ok); }
 .checklist li.ok::before { content: "✓ "; }
+.checklist button.goto { border: 0; background: none; padding: 0; text-align: left; text-decoration: underline; text-underline-offset: 2px; }
 
 /* 미리보기 */
 .preview { position: sticky; top: 64px; }

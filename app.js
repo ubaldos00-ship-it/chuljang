@@ -22,6 +22,7 @@
       destSido: "", destSigungu: "", destId: "", dest: { name: "", addr: "", lat: "", lng: "", geoAuto: false },
       fuel: "", scope: "national", region: "",
       map: "kakao", layout: "land",
+      trip: "round", sameBack: false, priceDate: "", kmPerL: "", rounding: "floor1",
       distOut: "", distBack: "", price: "", pending: false, note: "", endDate: "", via: [], viaBack: false,
       sig: { outImg: null, outDist: null, backImg: null, backDist: null, oilImg: null, oilPrice: null },
       demo: { distOut: false, distBack: false, price: false, out: false, back: false, oil: false }
@@ -105,7 +106,8 @@
   function curSig(key) { return key.indexOf("oil") === 0 ? fuelSig() : routeSig(); }
   function mark(key) { S.sig[key] = curSig(key); }
   function isStale(slot) {
-    var keys = slot === "oil" ? ["oilImg", "oilPrice"] : [slot + "Img", slot + "Dist"];
+    if (slot === "back" && !isRound()) return false;
+    var keys = slot === "oil" ? ["oilImg", "oilPrice"] : slot === "back" && S.sameBack ? ["backImg"] : [slot + "Img", slot + "Dist"];
     return keys.some(function (k) { return S.sig[k] && S.sig[k] !== curSig(k); });
   }
 
@@ -255,7 +257,10 @@
     document.querySelectorAll("input[name=fuel]").forEach(function (r) { r.checked = r.value === S.fuel; });
     document.querySelectorAll("input[name=scope]").forEach(function (r) { r.checked = r.value === S.scope; });
     document.querySelectorAll("input[name=map]").forEach(function (r) { r.checked = r.value === S.map; });
-    $("distOut").value = S.distOut; $("distBack").value = S.distBack;
+    $("distOut").value = S.distOut; $("distBack").value = backDist();
+    $("sameBack").checked = S.sameBack;
+    $("priceDate").value = S.priceDate; $("kmPerL").value = S.kmPerL; $("rounding").value = S.rounding;
+    document.querySelectorAll("input[name=trip]").forEach(function (r) { r.checked = r.value === S.trip; });
     $("price").value = S.price; $("pending").checked = S.pending;
     $("layout").value = S.layout || "land";
     $("note").value = S.note || "";
@@ -276,11 +281,24 @@
     return { html: parts.join("<br>"), warn: warn };
   }
 
+  function isRound() { return S.trip !== "oneway"; }
+  function backDist() { return S.sameBack ? S.distOut : S.distBack; }
   function totalKm() {
-    var a = num(S.distOut), b = num(S.distBack);
+    var a = num(S.distOut), b = isRound() ? num(backDist()) : 0;
     if (a === null || b === null) return null;
-    var d = Math.max(1, decimals(S.distOut), decimals(S.distBack));
+    var d = Math.max(1, decimals(S.distOut), isRound() ? decimals(backDist()) : 0);
     return (a + b).toFixed(d);
+  }
+  function priceDateMismatch() { return !S.pending && !!S.date && !!S.priceDate && S.priceDate !== S.date; }
+  // 연료비 = 적용거리(km) × 평균 유가(원/L) ÷ 기준 연비(km/L)
+  var ROUND_NAME = { floor1: "원 미만 버림", round1: "원 미만 반올림", floor10: "10원 미만 버림" };
+  function fuelCost(t) {
+    var p = num(S.price), k = num(S.kmPerL);
+    if (t === null || S.pending || p === null || p <= 0 || k === null || k <= 0) return null;
+    var raw = Number(t) * p / k;
+    var won = S.rounding === "round1" ? Math.round(raw + 1e-6)
+      : S.rounding === "floor10" ? Math.floor((raw + 1e-6) / 10) * 10 : Math.floor(raw + 1e-6);
+    return t + " km × " + withComma(S.price) + " 원/L ÷ " + S.kmPerL + " km/L = " + withComma(won) + "원 (" + (ROUND_NAME[S.rounding] || ROUND_NAME.floor1) + ")";
   }
 
   function opinetCond() {
@@ -304,8 +322,15 @@
     $("outNote").textContent = mapLink("out").note;
     $("backNote").textContent = mapLink("back").note;
 
+    document.querySelector('.route[data-dir="back"]').classList.toggle("hidden", !isRound());
+    if (!isRound()) $("viaBackBox").classList.add("hidden");
+    $("distBack").disabled = S.sameBack;
+    if (S.sameBack) $("distBack").value = S.distOut;
+
     var t = totalKm();
-    $("totalKm").textContent = t === null ? "-" : t + " km";
+    $("totalKm").textContent = t === null ? "-" : t + " km (" + (isRound() ? "왕복" : "편도") + ")";
+    $("priceDateHint").textContent = priceDateMismatch() ? "결과 기준일(" + S.priceDate + ")이 출장 출발일(" + S.date + ")과 다릅니다. 오피넷에서 다시 확인하세요." : "";
+    $("costInfo").textContent = fuelCost(t) || (S.kmPerL ? "거리와 평균 유가를 입력하면 계산합니다." : "");
 
     $("opinetCond").textContent = opinetCond();
     $("opinetDate").textContent = S.date || "출장 출발일";
@@ -329,36 +354,46 @@
 
   function renderChecklist(o, d, t) {
     var L = [];
-    function miss(s) { L.push(["miss", s]); }
-    function warn(s) { L.push(["warn", s]); }
-    if (!S.date) miss("출장 출발일");
-    if (S.date && S.endDate && S.endDate < S.date) warn("출장 도착일이 출발일보다 빠름");
-    if (!placeOk(o)) miss("출발지 사무실 이름·주소");
-    if (!placeOk(d)) miss("목적지 이름·주소");
-    if (regionOnly(d)) warn("목적지가 지역명만 입력됨: 실제 방문지 주소 확인");
-    if (regionOnly(o)) warn("출발지가 지역명만 입력됨: 실제 사무실 주소 확인");
-    if (!S.fuel) miss("유종");
-    if (S.scope === "regional" && !S.region) miss("지역 평균 조회 지역");
-    if (!S.map) miss("지도 서비스");
-    if (num(S.distOut) === null || num(S.distOut) <= 0) miss("가는 편 거리");
-    if (num(S.distBack) === null || num(S.distBack) <= 0) miss("오는 편 거리");
-    if (!imgs.out) miss("가는 편 경로 캡처");
-    if (!imgs.back) miss("오는 편 경로 캡처");
+    function miss(s, id) { L.push(["miss", s, id]); }
+    function warn(s, id) { L.push(["warn", s, id]); }
+    if (!S.date) miss("출장 출발일", "date");
+    if (S.date && S.endDate && S.endDate < S.date) warn("출장 도착일이 출발일보다 빠름", "endDate");
+    if (!placeOk(o)) miss("출발지 사무실 이름·주소", "officeSel");
+    if (!placeOk(d)) miss("목적지 이름·주소", "destSel");
+    if (regionOnly(d)) warn("목적지가 지역명만 입력됨: 실제 방문지 주소 확인", "destAddr");
+    if (regionOnly(o)) warn("출발지가 지역명만 입력됨: 실제 사무실 주소 확인", "officeAddr");
+    if (!S.fuel) miss("유종", "fuelBox");
+    if (S.scope === "regional" && !S.region) miss("지역 평균 조회 지역", "regionSido");
+    if (!S.map) miss("지도 서비스", "mapBox");
+    if (num(S.distOut) === null || num(S.distOut) <= 0) miss("가는 편 거리", "distOut");
+    if (isRound() && !S.sameBack && (num(S.distBack) === null || num(S.distBack) <= 0)) miss("오는 편 거리", "distBack");
+    if (!imgs.out) miss("가는 편 경로 캡처", "dropOut");
+    if (isRound() && !S.sameBack && !imgs.back) miss("오는 편 경로 캡처", "dropBack");
     if (S.pending) {
-      warn("출발일 유가 확인 대기: 공개 후 같은 날짜의 가격과 오피넷 캡처 첨부 필요");
+      warn("출발일 유가 확인 대기: 공개 후 같은 날짜의 가격과 오피넷 캡처 첨부 필요", "pending");
     } else {
-      if (num(S.price) === null || num(S.price) <= 0) miss("평균판매가격 (원/L)");
-      if (!imgs.oil) miss("오피넷 캡처");
+      if (!S.priceDate) miss("오피넷 결과의 기준일", "priceDate");
+      if (priceDateMismatch()) warn("오피넷 결과 기준일이 출장 출발일과 다름", "priceDate");
+      if (num(S.price) === null || num(S.price) <= 0) miss("평균판매가격 (원/L)", "price");
+      if (!imgs.oil) miss("오피넷 캡처", "dropOil");
     }
-    if (isStale("out")) warn("가는 편 경로 증빙 재확인 필요 (조건 변경)");
-    if (isStale("back")) warn("오는 편 경로 증빙 재확인 필요 (조건 변경)");
-    if (isStale("oil")) warn("유가 증빙 재확인 필요 (조건 변경)");
+    if (isStale("out")) warn("가는 편 경로 증빙 재확인 필요 (조건 변경)", "outStale");
+    if (isStale("back")) warn("오는 편 경로 증빙 재확인 필요 (조건 변경)", "backStale");
+    if (isStale("oil")) warn("유가 증빙 재확인 필요 (조건 변경)", "oilStale");
     if (anyDemo()) warn("시연용 예시 값이 들어 있음: 실제 조회값으로 바꾸세요");
     var ul = $("checklist");
     if (!L.length) { ul.innerHTML = '<li class="ok">필수 입력과 증빙이 모두 준비되었습니다.</li>'; return; }
     ul.innerHTML = L.map(function (x) {
-      return '<li class="' + x[0] + '">' + (x[0] === "miss" ? "누락: " : "확인: ") + esc(x[1]) + "</li>";
+      var text = (x[0] === "miss" ? "누락: " : "확인: ") + esc(x[1]);
+      return '<li class="' + x[0] + '">' + (x[2] ? '<button type="button" class="goto" data-goto="' + x[2] + '">' + text + "</button>" : text) + "</li>";
     }).join("");
+  }
+  function goTo(id) {
+    var el = $(id);
+    if (!el) return;
+    var target = /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName) || el.tabIndex >= 0 ? el : el.querySelector("input, select, button");
+    el.scrollIntoView({ block: "center" });
+    if (target) target.focus({ preventScroll: true });
   }
   function missingCount() { return document.querySelectorAll("#checklist li.miss, #checklist li.warn").length; }
   function anyDemo() { return Object.keys(S.demo).some(function (k) { return S.demo[k]; }); }
@@ -389,7 +424,9 @@
     var priceCell = S.pending
       ? '<span class="strong">출발일 유가 확인 대기</span>'
       : (num(S.price) === null ? missTag() : '<span class="strong">' + esc(withComma(S.price)) + " 원/L</span>" + demoTag(S.demo.price) + staleTag("oil"));
-    var demoTotal = S.demo.distOut || S.demo.distBack;
+    var demoTotal = S.demo.distOut || (isRound() && !S.sameBack && S.demo.distBack);
+    var dateCell = S.date ? esc(S.date) + " (일간)" : missTag();
+    if (priceDateMismatch()) dateCell += '<span class="tag warn">오피넷 기준일 ' + esc(S.priceDate) + " (출발일과 다름)</span>";
 
     var rows = [
       tripDateRow(),
@@ -397,13 +434,21 @@
       ["목적지", placeCell(d)],
       ["지도 서비스", S.map ? esc(MAP_NAME[S.map]) + " · 자동차 길찾기 추천 경로" : missTag()],
       ["가는 편 거리", km(S.distOut, S.demo.distOut, "out")],
-      ["오는 편 거리", km(S.distBack, S.demo.distBack, "back")],
-      ["왕복 합계", t === null ? missTag("거리 입력 필요") : '<span class="strong">' + t + " km</span>" + demoTag(demoTotal)],
+      ["오는 편 거리", S.sameBack && num(S.distOut) !== null ? esc(S.distOut) + " km (가는 편 거리 적용)" + demoTag(S.demo.distOut) : km(backDist(), S.demo.distBack, "back")],
+      ["정산 적용거리", t === null ? missTag("거리 입력 필요") : '<span class="strong">' + t + " km</span> (" + (isRound() ? "왕복" : "편도") + ")" + demoTag(demoTotal)],
       ["유종", S.fuel ? esc(FUEL_NAME[S.fuel]) : missTag()],
-      ["유가 기준일", S.date ? esc(S.date) + " (일간)" : missTag()],
+      ["유가 기준일", dateCell],
       ["평균 범위", esc(scopeText)],
       ["평균판매가격", priceCell]
     ];
+    if (!isRound()) rows = rows.filter(function (r) { return r[0] !== "오는 편 거리"; });
+    var cost = fuelCost(t);
+    if (cost) {
+      // 1쪽에 맞추려고 평균 범위를 유가 기준일 행에 합치고 연료비 행을 넣는다
+      rows = rows.filter(function (r) { return r[0] !== "평균 범위"; });
+      rows.forEach(function (r) { if (r[0] === "유가 기준일") { r[0] = "유가 기준일 · 범위"; r[1] += " · " + esc(scopeText); } });
+      rows.push(["연료비 계산", esc(cost) + demoTag(demoTotal || S.demo.price)]);
+    }
     var vl = viaList();
     if (vl.length) {
       // 출발지 → 경유지 → 목적지 순서. 경유지는 작은 글자로 쓴다
@@ -425,19 +470,19 @@
     var oilEmpty = S.pending ? "출발일 유가 확인 대기: 오피넷 공개 후 " + (S.date || "출발일") + " 결과를 첨부" : "오피넷 캡처 미첨부";
 
     // 결과표에도 캡처와 같은 소제목·설명 줄을 붙여 옆 칸과 높이를 맞춘다
-    var table = '<section class="fig sum"><h2>근거자료 결과</h2><div class="cap">출장 정보 · 왕복 거리 · 출발일 유가</div>' +
+    var table = '<section class="fig sum"><h2>근거자료 결과</h2><div class="cap">출장 정보 · 적용거리 · 출발일 유가</div>' +
       '<table class="doc-table' + (rows.length + Math.max(0, vl.length - 1) >= 13 ? " dense" : "") + '"><tbody>' +
       rows.map(function (r) { return "<tr><th>" + r[0] + "</th><td>" + r[1] + "</td></tr>"; }).join("") +
       "</tbody></table></section>";
     var figs =
       fig("①", "가는 편 경로", pathText("out") + (S.map ? " · " + MAP_NAME[S.map] : ""), "out", "가는 편 경로 캡처 미첨부") +
-      fig("②", "오는 편 경로", pathText("back") + (S.map ? " · " + MAP_NAME[S.map] : ""), "back", "오는 편 경로 캡처 미첨부") +
-      fig("③", "오피넷 평균판매가격", "오피넷 · " + opinetCond(), "oil", oilEmpty);
+      (isRound() && (!S.sameBack || imgs.back) ? fig("②", "오는 편 경로", pathText("back") + (S.map ? " · " + MAP_NAME[S.map] : ""), "back", "오는 편 경로 캡처 미첨부") : "") +
+      fig(isRound() && (!S.sameBack || imgs.back) ? "③" : "②", "오피넷 평균판매가격", "오피넷 · " + opinetCond(), "oil", oilEmpty);
     var doc = $("doc");
     doc.className = "a4" + (land ? " land" : "");
     $("pageStyle").textContent = land ? "@page { size: A4 landscape; margin: 12mm 0 10mm; }" : "@page { size: A4; margin: 12mm; }";
     doc.innerHTML =
-      '<h1 class="doc-title">근무지 외 출장 실비정산 근거자료</h1>' +
+      '<h1 class="doc-title">근무지외출장 실비정산 근거자료</h1>' +
       (anyDemo() ? '<div class="doc-demo">시연용 예시 문서입니다. 거리·가격·캡처는 실제 조회값이 아닙니다.</div>' : "") +
       (land ? '<div class="land-grid">' + table + figs + "</div>" : table + figs);
   }
@@ -704,6 +749,7 @@
 
   function readCapture(slot, src, deep) {
     var my = ++OCR.seq[slot];
+    if (slot === "back" && S.sameBack) { ocrMsg(slot, ""); return; }
     ocrMsg(slot, OCR.worker ? "캡처에서 숫자를 읽는 중…" : "캡처에서 숫자를 읽는 중… (처음 한 번 글자 인식 자료를 내려받습니다)");
     // 오피넷 표는 2배·기본 모드(3) 한 번, 지도는 readMapKm 의 여러 방식으로 읽는다
     var job = loadImg(src).then(function (im) {
@@ -1300,6 +1346,11 @@
   bind("distBack", function (v) { S.distBack = v; S.demo.distBack = false; if (v) mark("backDist"); else S.sig.backDist = null; });
   bind("price", function (v) { S.price = v; S.demo.price = false; if (v) mark("oilPrice"); else S.sig.oilPrice = null; });
   bind("note", function (v) { S.note = v; });
+  bind("priceDate", function (v) { S.priceDate = v; });
+  bind("kmPerL", function (v) { S.kmPerL = v; });
+  $("rounding").addEventListener("change", function (e) { S.rounding = e.target.value; render(); });
+  $("sameBack").addEventListener("change", function (e) { S.sameBack = e.target.checked; S.sig.backDist = null; syncInputs(); render(); });
+  document.querySelectorAll("input[name=trip]").forEach(function (r) { r.addEventListener("change", function () { S.trip = r.value; render(); }); });
   $("layout").addEventListener("change", function (e) { S.layout = e.target.value; render(); });
   $("pending").addEventListener("change", function (e) { S.pending = e.target.checked; render(); });
 
@@ -1307,7 +1358,8 @@
     var b = e.target.closest("button");
     if (!b) return;
     var ds = b.dataset;
-    if (ds.open) openRoute(ds.open);
+    if (ds.goto) goTo(ds.goto);
+    else if (ds.open) openRoute(ds.open);
     else if (ds.copy) {
       var p = ds.copy.split("-"), en = ends(p[0]), pl = p[1] === "from" ? en.from : en.to;
       if (!placeOk(pl)) { alert("장소의 이름과 주소를 먼저 정하세요."); return; }
@@ -1374,6 +1426,15 @@
     if (missingCount() && !confirm("누락되었거나 확인이 필요한 항목이 있습니다. 그래도 인쇄 창을 열까요?")) return;
     window.print();
   });
+  // PDF 저장 창은 문서 제목을 파일명으로 제안한다. 인쇄하는 동안만 바꾼다.
+  var pageTitle = document.title;
+  function pdfName() {
+    var d = getDest();
+    var dest = String((d && d.name) || "목적지").replace(/[\\\/:*?"<>|]/g, " ").trim();
+    return "출장실비정산_" + (S.date || "날짜미입력") + "_" + dest;
+  }
+  window.addEventListener("beforeprint", function () { document.title = pdfName(); });
+  window.addEventListener("afterprint", function () { document.title = pageTitle; });
   $("btnReset").addEventListener("click", function () {
     if (!confirm("입력값과 캡처를 모두 지울까요?")) return;
     S = defaults(); imgs = { out: null, back: null, oil: null };
@@ -1403,7 +1464,7 @@
     S.date = "2026-12-03";
     S.officeId = "dn-main";
     S.destSido = "대전광역시"; S.destSigungu = "서구"; S.destId = "p-daejeon-gov";
-    S.fuel = "diesel"; S.scope = "national"; S.map = "kakao";
+    S.fuel = "diesel"; S.scope = "national"; S.map = "kakao"; S.priceDate = "2026-12-03";
     S.distOut = "72.4"; S.distBack = "73.6"; S.price = "1825.19";
     S.demo = { distOut: true, distBack: true, price: true, out: true, back: true, oil: true };
     imgs.out = demoImage(["가는 편: 동북지방데이터청 → 정부대전청사", "카카오맵 · 자동차 · 거리 72.4km (시연용 예시)"], "#1f5fbf");

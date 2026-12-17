@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>근무지 외 출장 근거자료 작성기</title>
-<link rel="stylesheet" href="style.css?v=14">
+<title>근무지외출장 근거자료 작성기</title>
+<link rel="stylesheet" href="style.css?v=15">
 <style id="pageStyle"></style>
 </head>
 <body>
 <header class="appbar no-print">
-  <h1>근무지 외 출장 근거자료 작성기</h1>
+  <h1>근무지외출장 근거자료 작성기</h1>
   <div class="appbar-actions">
     <button type="button" id="btnReset" class="ghost">모두 지우기</button>
     <select id="layout" aria-label="출력 형식">
@@ -35,6 +35,12 @@
       <label class="field">출장 도착일 <small>(2일 이상 출장일 때만 입력)</small>
         <input type="date" id="endDate">
       </label>
+    </div>
+
+    <div class="field" id="tripBox">
+      <span class="label">이동 구분</span>
+      <label class="inline"><input type="radio" name="trip" value="round"> 왕복</label>
+      <label class="inline"><input type="radio" name="trip" value="oneway"> 편도</label>
     </div>
 
     <div class="field">
@@ -90,7 +96,7 @@
       <div id="destInfo" class="info"></div>
     </div>
 
-    <div class="field">
+    <div class="field" id="fuelBox">
       <span class="label">유종</span>
       <label class="inline"><input type="radio" name="fuel" value="gasoline"> 보통휘발유</label>
       <label class="inline"><input type="radio" name="fuel" value="diesel"> 자동차용경유</label>
@@ -112,7 +118,7 @@
 
   <fieldset>
     <legend>2. 지도 조회 · 거리 · 경로 캡처</legend>
-    <div class="field">
+    <div class="field" id="mapBox">
       <span class="label">지도 서비스</span>
       <label class="inline"><input type="radio" name="map" value="naver"> 네이버지도</label>
       <label class="inline"><input type="radio" name="map" value="kakao"> 카카오맵</label>
@@ -144,7 +150,7 @@
       <label class="field">가는 편 거리 (km)
         <input type="number" id="distOut" step="0.1" min="0" placeholder="예: 72.4">
       </label>
-      <div class="drop" tabindex="0" data-slot="out">
+      <div class="drop" tabindex="0" data-slot="out" id="dropOut">
         <div class="drop-hint">가는 편 캡처: 이 칸을 누른 뒤 Ctrl+V (Mac은 ⌘+V), 또는 이미지를 끌어다 놓기</div>
         <img alt="" class="hidden">
       </div>
@@ -166,10 +172,11 @@
         <button type="button" data-copy="back-to">목적지 복사</button>
       </div>
       <div class="linknote" id="backNote"></div>
+      <label class="inline"><input type="checkbox" id="sameBack"> 오는 길에 같은 거리 적용 <small>(오는 편 캡처 생략 가능)</small></label>
       <label class="field">오는 편 거리 (km)
         <input type="number" id="distBack" step="0.1" min="0" placeholder="예: 73.6">
       </label>
-      <div class="drop" tabindex="0" data-slot="back">
+      <div class="drop" tabindex="0" data-slot="back" id="dropBack">
         <div class="drop-hint">오는 편 캡처: 이 칸을 누른 뒤 Ctrl+V (Mac은 ⌘+V), 또는 이미지를 끌어다 놓기</div>
         <img alt="" class="hidden">
       </div>
@@ -183,7 +190,7 @@
         <button type="button" data-ack="back">현재 조건으로 확인함</button></div>
     </div>
 
-    <div class="total">왕복 합계: <strong id="totalKm">-</strong></div>
+    <div class="total">정산 적용거리: <strong id="totalKm">-</strong></div>
     <p class="help">캡처에는 출발지·목적지·경로선·거리(km)가 모두 보여야 합니다. 거리는 방향별로 조회한 값을 그대로 입력합니다.</p>
   </fieldset>
 
@@ -199,12 +206,16 @@
       <li>조회 조건(일간·날짜)과 결과 표가 함께 보이게 캡처합니다. 지역 평균이면 지역명도 넣습니다.</li>
       <li>결과가 비어 있거나 날짜를 고를 수 없다는 알림이 나오면 아직 공개 전입니다. ‘확인 대기’를 선택합니다.</li>
     </ol>
+    <label class="field">오피넷 결과의 기준일 <small>(캡처에 보이는 날짜)</small>
+      <input type="date" id="priceDate">
+    </label>
+    <div class="info warn" id="priceDateHint"></div>
     <label class="field">평균판매가격 (원/L)
       <input type="number" id="price" step="0.01" min="0" placeholder="예: 1825.19">
     </label>
     <label class="inline"><input type="checkbox" id="pending"> 출발일 일간 유가가 아직 공개되지 않음 (‘출발일 유가 확인 대기’로 표시)</label>
     <div class="info" id="pendingHint"></div>
-    <div class="drop" tabindex="0" data-slot="oil">
+    <div class="drop" tabindex="0" data-slot="oil" id="dropOil">
       <div class="drop-hint">오피넷 캡처 첨부: 이 칸을 누른 뒤 Ctrl+V (Mac은 ⌘+V), 또는 이미지를 끌어다 놓기</div>
       <img alt="" class="hidden">
     </div>
@@ -219,7 +230,25 @@
   </fieldset>
 
   <fieldset>
-    <legend>4. 점검</legend>
+    <legend>4. 연료비 계산 (선택)</legend>
+    <label class="field">기준 연비 (km/L) <small>(입력하면 문서에 계산식을 넣습니다)</small>
+      <input type="number" id="kmPerL" step="0.01" min="0" placeholder="소속 기관 기준">
+    </label>
+    <label class="field">원 단위 처리
+      <select id="rounding">
+        <option value="floor1">원 미만 버림</option>
+        <option value="round1">원 미만 반올림</option>
+        <option value="floor10">10원 미만 버림</option>
+      </select>
+    </label>
+    <div class="info" id="costInfo"></div>
+    <p class="help">유가 범위·기준 연비·원 단위 처리는 소속 기관 기준을 확인하세요. 기준 문서:
+      <a href="https://www.law.go.kr/법령/공무원여비규정" target="_blank" rel="noopener">공무원 여비 규정 (별표 2)</a> ·
+      <a href="https://www.law.go.kr/행정규칙/공무원보수등의업무지침" target="_blank" rel="noopener">공무원보수 등의 업무지침</a></p>
+  </fieldset>
+
+  <fieldset>
+    <legend>5. 점검</legend>
     <ul id="checklist" class="checklist"></ul>
   </fieldset>
 </section>
@@ -231,7 +260,7 @@
 </main>
 
 <script src="config.js"></script>
-<script src="places.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="places.js?v=15"></script>
+<script src="app.js?v=15"></script>
 </body>
 </html>
